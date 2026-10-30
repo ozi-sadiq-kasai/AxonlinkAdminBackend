@@ -1,3 +1,4 @@
+import { listAppGuestClinicians } from '../controllers/appDataController.js';
 import { listAppAlliedMedicalOfficers, getAppAlliedMedicalOfficer, reviewAppAlliedMedicalOfficer } from "../controllers/appDataController.js";
 import { getAppClassificationRequest, listAppClassificationRequests, reviewAppClassificationRequest } from "../controllers/appDataController.js";
 import { Router } from "express";
@@ -6,6 +7,7 @@ import { requireAdmin, requireRole } from "../middleware/security.js";
 
 const router = Router();
 router.use(requireAdmin);
+router.get("/guest-clinicians", requireRole("SUPER_ADMIN", "SUPPORT", "AUDITOR"), listAppGuestClinicians);
 router.get("/allied-medical-officers", requireRole("SUPER_ADMIN"), listAppAlliedMedicalOfficers);
 router.get("/allied-medical-officers/:clinicianId", requireRole("SUPER_ADMIN"), getAppAlliedMedicalOfficer);
 router.post("/allied-medical-officers/:clinicianId/review", requireRole("SUPER_ADMIN"), reviewAppAlliedMedicalOfficer);
