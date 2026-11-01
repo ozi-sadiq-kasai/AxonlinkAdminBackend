@@ -197,3 +197,14 @@ export async function reviewAppAlliedMedicalOfficer(req, res, next) {
     res.json(payload);
   } catch (error) { next(error); }
 }
+
+export async function listAppGuestClinicians(req, res, next) {
+  try {
+    const page = Number(req.query.page || 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return res.status(400).json({message: 'Invalid page.'});
+    const payload = await appBackendRequest(req.admin, `/guest-clinicians?page=${page}`);
+    await audit(req, 'APP_GUEST_CLINICIANS_VIEWED', {page});
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(payload);
+  } catch (error) { next(error); }
+}
