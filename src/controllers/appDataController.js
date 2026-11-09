@@ -32,7 +32,7 @@ export async function getAppSpecialist(req, res, next) {
     const { config } = await import('../config.js');
     const localUrl = value => value?.startsWith('/api/assets?') ? new URL(value, config.appApiUrl).href : value;
     for (const document of Object.values(payload.documents || {})) document.url = localUrl(document.url);
-    if (payload.employmentDocument) payload.employmentDocument.url = localUrl(payload.employmentDocument.url);
+    for (const document of payload.employmentDocuments || []) document.url = localUrl(document.url);
     for (const event of payload.verificationHistory || []) event.documentUrl = localUrl(event.documentUrl);
     await audit(req, "APP_SPECIALIST_PROFILE_VIEWED", { clinicianId: req.params.clinicianId });
     res.json(payload);
@@ -182,7 +182,7 @@ export async function getAppAlliedMedicalOfficer(req, res, next) {
       payload.credential.certificateUrl = localUrl(payload.credential.certificateUrl);
       payload.credential.licenceUrl = localUrl(payload.credential.licenceUrl);
     }
-    if (payload.employmentDocument) payload.employmentDocument.url = localUrl(payload.employmentDocument.url);
+    for (const document of payload.employmentDocuments || []) document.url = localUrl(document.url);
     for (const event of payload.verificationHistory || []) event.documentUrl = localUrl(event.documentUrl);
     await audit(req, 'APP_ALLIED_PROFILE_VIEWED', { clinicianId: req.params.clinicianId });
     res.json(payload);
@@ -194,6 +194,17 @@ export async function reviewAppAlliedMedicalOfficer(req, res, next) {
     const { action, note, expectedVersion } = req.body || {};
     const payload = await appBackendRequest(req.admin, `/allied-medical-officers/${encodeURIComponent(req.params.clinicianId)}/review`, { method: 'POST', body: { action, note, expectedVersion, documentType: req.body.documentType } });
     await audit(req, 'APP_ALLIED_CREDENTIAL_REVIEWED', { clinicianId: req.params.clinicianId, action }, req.params.clinicianId);
+    res.json(payload);
+  } catch (error) { next(error); }
+}
+
+export async function listAppGuestClinicians(req, res, next) {
+  try {
+    const page = Number(req.query.page || 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return res.status(400).json({message: 'Invalid page.'});
+    const payload = await appBackendRequest(req.admin, `/guest-clinicians?page=${page}`);
+    await audit(req, 'APP_GUEST_CLINICIANS_VIEWED', {page});
+    res.setHeader('Cache-Control', 'no-store');
     res.json(payload);
   } catch (error) { next(error); }
 }
