@@ -4,6 +4,8 @@ import {
   archiveHealthResource,
   createHealthResource,
   createHealthResourceMedia,
+  finaliseHealthResourceMedia,
+  verifyHealthResourceMedia,
   getHealthResource,
   getHealthResourceRevision,
   getHealthResourceVersion,
@@ -28,6 +30,8 @@ router.use(requireAdmin);
 router.get("/", READ, listHealthResources);
 router.post("/", DRAFT, createHealthResource);
 router.post("/media", DRAFT, createHealthResourceMedia);
+router.post("/media/:mediaId/verify", DRAFT, verifyHealthResourceMedia);
+router.post("/media/:mediaId/finalise", DRAFT, finaliseHealthResourceMedia);
 router.get("/:articleId", READ, getHealthResource);
 router.get("/:articleId/preview", READ, previewHealthResource);
 router.put("/:articleId/draft", DRAFT, saveHealthResourceDraft);

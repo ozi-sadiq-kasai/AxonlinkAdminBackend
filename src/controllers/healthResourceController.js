@@ -120,6 +120,20 @@ export const createHealthResourceMedia = send(async (req) => {
   return result;
 });
 
+export const verifyHealthResourceMedia = send(async (req) => {
+  const mediaId = assertArticleId(req.params.mediaId);
+  const result = await app(req, `/media/${mediaId}/verify`, { method: "POST" });
+  await audit(req, "HEALTH_RESOURCE_MEDIA_VERIFIED", { mediaId, status: result.status });
+  return result;
+});
+
+export const finaliseHealthResourceMedia = send(async (req) => {
+  const mediaId = assertArticleId(req.params.mediaId);
+  const result = await app(req, `/media/${mediaId}/finalise`, { method: "POST" });
+  await audit(req, "HEALTH_RESOURCE_MEDIA_FINALISED", { mediaId, finalised: result.finalised });
+  return result;
+});
+
 export const listHealthResourceVersions = send((req) => app(req, `/${assertArticleId(req.params.articleId)}/versions`));
 export const getHealthResourceVersion = send((req) => app(req, `/${assertArticleId(req.params.articleId)}/versions/${Number(req.params.versionNumber)}`));
 export const listHealthResourceRevisions = send((req) => app(req, `/${assertArticleId(req.params.articleId)}/revisions${query(req.query)}`));
