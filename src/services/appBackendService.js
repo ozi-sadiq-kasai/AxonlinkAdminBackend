@@ -23,6 +23,6 @@ export async function appBackendRequest(admin, path, { method = "GET", body, tim
     throw Object.assign(new Error("The Axonlink app service is unavailable."), { statusCode: 503 });
   }
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(payload?.message || "The Axonlink app request failed."), { statusCode: response.status });
+  if (!response.ok) throw Object.assign(new Error(payload?.message || "The Axonlink app request failed."), { statusCode: response.status, details: payload?.errors });
   return payload;
 }

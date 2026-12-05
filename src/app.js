@@ -9,6 +9,7 @@ import systemControlRoutes from "./routes/systemControlRoutes.js";
 import communicationRoutes from "./routes/communicationRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import deletionRequestRoutes from "./routes/deletionRequestRoutes.js";
+import healthResourceRoutes from "./routes/healthResourceRoutes.js";
 import { startCommunicationScheduler } from "./services/communicationService.js";
 
 assertConfiguration();
@@ -23,6 +24,7 @@ app.get("/api/health", (_req, res) => res.json({ status: "ok", service: "axonlin
 app.use("/api/auth", authRoutes);
 app.use("/api/admins", adminRoutes);
 app.use("/api/app", appDataRoutes);
+app.use("/api/app/health-resources", healthResourceRoutes);
 app.use("/api/system-control", systemControlRoutes);
 app.use("/api/communications", communicationRoutes);
 app.use("/api/profile", profileRoutes);
