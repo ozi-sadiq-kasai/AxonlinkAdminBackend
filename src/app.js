@@ -18,7 +18,15 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(securityHeaders);
 app.use(corsMiddleware);
-app.use(express.json({ limit: "100kb" }));
+// Request bodies: 100 KiB everywhere, except the two Health Resources routes that carry a whole article (create and
+// draft update), which accept up to 128 KiB. Only those two methods and paths receive the larger parser.
+const standardJson = express.json({ limit: "100kb" });
+const articleJson = express.json({ limit: "128kb" });
+const isArticleBodyRoute = (req) => (
+  (req.method === "POST" && /^\/api\/app\/health-resources\/?$/.test(req.path))
+  || (req.method === "PUT" && /^\/api\/app\/health-resources\/[^/]+\/draft\/?$/.test(req.path))
+);
+app.use((req, res, next) => (isArticleBodyRoute(req) ? articleJson(req, res, next) : standardJson(req, res, next)));
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok", service: "axonlink-admin-api" }));
 app.use("/api/auth", authRoutes);
