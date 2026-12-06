@@ -80,7 +80,15 @@ export const previewHealthResource = send(async (req) => {
   const article = await app(req, `/${articleId}`);
   const source = article.draft ? "draft" : article.published ? "published" : null;
   await audit(req, "HEALTH_RESOURCE_PREVIEWED", { articleId, source, version: article.version });
-  return { articleId, source, version: article.version, article: source === "draft" ? article.draft : article.published, preview: true };
+  // mediaUrls: short-lived read URLs from the app backend, keyed by mediaId, used only to render this preview.
+  return {
+    articleId,
+    source,
+    version: article.version,
+    article: source === "draft" ? article.draft : article.published,
+    mediaUrls: article.mediaUrls || {},
+    preview: true,
+  };
 });
 
 export const saveHealthResourceDraft = send(async (req) => {
