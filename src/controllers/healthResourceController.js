@@ -7,7 +7,8 @@ import { appBackendRequest } from "../services/appBackendService.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BLOCKS = 120;
-const MEDIA_REFERENCE_FIELDS = ["coverMediaId", "videoMediaId", "videoThumbnailMediaId"];
+const MEDIA_REFERENCE_FIELDS = ["coverMediaId", "videoMediaId", "videoThumbnailMediaId", "documentMediaId"];
+const CONTENT_TYPES = ["WRITTEN", "PDF"];
 
 const badRequest = (message, errors = [message]) => Object.assign(new Error(message), { statusCode: 400, details: errors });
 
@@ -30,6 +31,9 @@ export function validateArticleEnvelope(body) {
     if (body[field] !== undefined && body[field] !== null && (typeof body[field] !== "string" || !UUID.test(body[field]))) {
       errors.push(`${field} must be a valid media identifier.`);
     }
+  }
+  if (body.contentType !== undefined && body.contentType !== null && !CONTENT_TYPES.includes(body.contentType)) {
+    errors.push("contentType must be WRITTEN or PDF.");
   }
   if (body.content !== undefined && (!body.content || typeof body.content !== "object" || !Array.isArray(body.content.blocks))) {
     errors.push("content must contain a blocks list.");
