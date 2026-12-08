@@ -6,12 +6,14 @@ import { sendAdminInvitation, sendPasswordResetCode } from "../services/emailSer
 import { parseCookies } from "../utils/cookies.js";
 import { hashToken, randomResetCode, randomToken, signPasswordResetToken, verifyPasswordResetToken, verifyRefreshToken } from "../utils/tokens.js";
 import { getPasswordErrors, isValidEmail, normalizeEmail, publicAdmin } from "../utils/validation.js";
+import { isSessionUsable } from "../services/adminSessionPolicy.js";
 
 const GENERIC_LOGIN_ERROR = "Invalid email or password.";
 const GENERIC_RESET_RESPONSE = "If an eligible account exists, a verification code has been sent.";
 
-function setRefreshCookie(res, token) {
-  res.cookie("axonlink_admin_refresh", token, refreshCookieOptions());
+// The cookie lives only as long as the session it belongs to, so renewal can never extend it.
+function setRefreshCookie(res, token, expiresAt = new Date(Date.now() + config.refreshDays * 24 * 60 * 60 * 1000)) {
+  res.cookie("axonlink_admin_refresh", token, refreshCookieOptions(new Date(expiresAt).getTime() - Date.now()));
 }
 
 export async function signup(req, res, next) {
@@ -55,7 +57,7 @@ export async function signup(req, res, next) {
     });
 
     const session = await createAuthenticatedSession(user, req);
-    setRefreshCookie(res, session.refreshToken);
+    setRefreshCookie(res, session.refreshToken, session.expiresAt);
     req.admin = user;
     await audit(req, "ADMIN_SIGNUP", { role: user.role }, user.id);
     return res.status(201).json(session.payload);
@@ -88,7 +90,7 @@ export async function login(req, res, next) {
       data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
     const session = await createAuthenticatedSession(updatedUser, req);
-    setRefreshCookie(res, session.refreshToken);
+    setRefreshCookie(res, session.refreshToken, session.expiresAt);
     req.admin = updatedUser;
     await audit(req, "ADMIN_LOGIN", undefined, updatedUser.id);
     return res.json(session.payload);
@@ -97,21 +99,36 @@ export async function login(req, res, next) {
   }
 }
 
+// Cookie-authenticated endpoints accept only requests from the admin dashboard origins. The refresh cookie is SameSite=None
+// in production, so this check is what stops another site from driving these endpoints with the browser's cookie.
+function hasTrustedOrigin(req) {
+  const origin = req.get("origin");
+  return Boolean(origin) && config.allowedOrigins.includes(origin);
+}
+
 export async function refresh(req, res, next) {
   try {
+    if (!hasTrustedOrigin(req)) return res.status(403).json({ message: "Origin not allowed." });
     const token = parseCookies(req.headers.cookie).axonlink_admin_refresh;
     if (!token) return res.status(401).json({ message: "Refresh token required." });
     const payload = verifyRefreshToken(token);
     if (payload.type !== "admin-refresh") return res.status(401).json({ message: "Invalid refresh token." });
 
     const session = await prisma.adminSession.findUnique({ where: { id: payload.sid }, include: { user: true } });
-    if (!session || session.userId !== payload.sub || session.tokenHash !== hashToken(token) || session.revokedAt || session.expiresAt <= new Date() || session.user.status !== "ACTIVE") {
+    if (!session || session.userId !== payload.sub || session.tokenHash !== hashToken(token) || session.user.status !== "ACTIVE") {
       return res.status(401).json({ message: "Invalid refresh token." });
     }
+    const now = new Date();
+    if (!isSessionUsable(session, now)) {
+      // Expired by lifetime or by 24 hours without activity: revoke it so it cannot be restored later.
+      await prisma.adminSession.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: now } });
+      return res.status(401).json({ message: "Your session has expired. Please sign in again." });
+    }
 
-    await prisma.adminSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
-    const nextSession = await createAuthenticatedSession(session.user, req);
-    setRefreshCookie(res, nextSession.refreshToken);
+    // Rotation: the old session is revoked, and the new one keeps the original absolute expiry.
+    await prisma.adminSession.update({ where: { id: session.id }, data: { revokedAt: now } });
+    const nextSession = await createAuthenticatedSession(session.user, req, { expiresAt: session.expiresAt });
+    setRefreshCookie(res, nextSession.refreshToken, nextSession.expiresAt);
     return res.json(nextSession.payload);
   } catch (error) {
     return res.status(401).json({ message: "Invalid or expired refresh token." });
@@ -120,6 +137,7 @@ export async function refresh(req, res, next) {
 
 export async function logout(req, res, next) {
   try {
+    if (!hasTrustedOrigin(req)) return res.status(403).json({ message: "Origin not allowed." });
     const token = parseCookies(req.headers.cookie).axonlink_admin_refresh;
     if (token) await prisma.adminSession.updateMany({ where: { tokenHash: hashToken(token), revokedAt: null }, data: { revokedAt: new Date() } });
     res.clearCookie("axonlink_admin_refresh", refreshCookieOptions());

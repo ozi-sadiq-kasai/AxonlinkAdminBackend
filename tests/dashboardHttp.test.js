@@ -4,6 +4,8 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../src/config.js';
 import { prisma } from '../src/prisma.js';
+import { installFixtureAdminSessions } from './support/fixtureAdminSession.js';
+installFixtureAdminSessions(prisma);
 import routes from '../src/routes/appDataRoutes.js';
 import { corsMiddleware } from '../src/middleware/security.js';
 
@@ -36,7 +38,7 @@ test('localhost dashboard HTTP: authentication, CORS, signed proxy, and upstream
   admin.use((error,req,res,next) => res.status(error.statusCode || 500).json({message:error.message}));
   const base = await listen(admin); const url = `${base}/api/app/dashboard`;
   assert.equal((await fetch(url)).status,401); assert.equal(calls,0);
-  const token = jwt.sign({type:'admin-access'},config.accessSecret,{subject:'fixture-admin',issuer:'axonlink-admin-api',audience:'axonlink-admin-frontend',expiresIn:'1m'});
+  const token = jwt.sign({type:'admin-access',sid:'fixture-session-fixture-admin'},config.accessSecret,{subject:'fixture-admin',issuer:'axonlink-admin-api',audience:'axonlink-admin-frontend',expiresIn:'1m'});
   const headers = {Authorization:`Bearer ${token}`,Origin:'http://localhost:5173'};
   let response = await fetch(url,{headers}); assert.equal(response.status,200);
   assert.equal(response.headers.get('access-control-allow-origin'),'http://localhost:5173');

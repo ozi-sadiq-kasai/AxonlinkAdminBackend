@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 process.env.NODE_ENV = 'test';
 const { default: app } = await import('../src/app.js');
 const { prisma } = await import('../src/prisma.js');
+const { installFixtureAdminSessions } = await import('./support/fixtureAdminSession.js');
+installFixtureAdminSessions(prisma);
 const { config } = await import('../src/config.js');
 
 const ARTICLE = '7f3c1a52-9d1e-4b8a-9c3e-2a6f0b1d4e55';
@@ -35,7 +37,7 @@ function harness(t, { role = 'SUPER_ADMIN', appResponder } = {}) {
     prisma.adminAuditLog.create = oldAudit;
     await new Promise((resolve) => server?.close(resolve));
   });
-  const tokenFor = (subject = 'admin-1') => jwt.sign({ type: 'admin-access' }, config.accessSecret, {
+  const tokenFor = (subject = 'admin-1') => jwt.sign({ type: 'admin-access', sid: 'fixture-session-' + subject }, config.accessSecret, {
     subject, issuer: 'axonlink-admin-api', audience: 'axonlink-admin-frontend', expiresIn: '1m',
   });
   async function request(method, path, body, { token = tokenFor() } = {}) {
@@ -97,7 +99,7 @@ test('every forwarded call carries a short-lived service token naming the acting
 });
 
 function jwtFor(subject) {
-  return jwt.sign({ type: 'admin-access' }, config.accessSecret, {
+  return jwt.sign({ type: 'admin-access', sid: 'fixture-session-' + subject }, config.accessSecret, {
     subject, issuer: 'axonlink-admin-api', audience: 'axonlink-admin-frontend', expiresIn: '1m',
   });
 }

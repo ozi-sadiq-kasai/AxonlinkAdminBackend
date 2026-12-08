@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 process.env.NODE_ENV = 'test';
 const { default: app } = await import('../src/app.js');
 const { prisma } = await import('../src/prisma.js');
+const { installFixtureAdminSessions } = await import('./support/fixtureAdminSession.js');
+installFixtureAdminSessions(prisma);
 const { config } = await import('../src/config.js');
 
 // Request-size boundaries for the Health Resources proxy.
@@ -38,7 +40,7 @@ function harness(t, role = 'ADMIN') {
     prisma.adminAuditLog.create = oldAudit;
     await new Promise((resolve) => server?.close(resolve));
   });
-  const token = jwt.sign({ type: 'admin-access' }, config.accessSecret, {
+  const token = jwt.sign({ type: 'admin-access', sid: 'fixture-session-admin-1' }, config.accessSecret, {
     subject: 'admin-1', issuer: 'axonlink-admin-api', audience: 'axonlink-admin-frontend', expiresIn: '1m',
   });
   // Sends the body as exact UTF-8 JSON so the byte count the proxy sees is known.
