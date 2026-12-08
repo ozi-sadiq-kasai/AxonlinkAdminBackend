@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { assertConfiguration, config } from "./config.js";
 import { corsMiddleware, securityHeaders } from "./middleware/security.js";
+import { requireProxyAuthentication } from "./middleware/proxyAuthentication.js";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import appDataRoutes from "./routes/appDataRoutes.js";
@@ -15,9 +16,11 @@ import { startCommunicationScheduler } from "./services/communicationService.js"
 assertConfiguration();
 
 const app = express();
-app.set("trust proxy", 1);
+app.set("trust proxy", config.trustProxyHops);
 app.use(securityHeaders);
 app.use(corsMiddleware);
+// Every API route requires the server-to-server proxy secret (the health check excepted). Runs before request bodies are parsed.
+app.use("/api", requireProxyAuthentication);
 // Request bodies: 100 KiB everywhere, except the two Health Resources routes that carry a whole article (create and
 // draft update), which accept up to 128 KiB. Only those two methods and paths receive the larger parser.
 const standardJson = express.json({ limit: "100kb" });

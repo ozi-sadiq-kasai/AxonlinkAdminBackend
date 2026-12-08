@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 import { config } from "../src/config.js";
 import { prisma } from "../src/prisma.js";
+import { installFixtureAdminSessions } from "./support/fixtureAdminSession.js";
+installFixtureAdminSessions(prisma);
 import { requireAdmin, requireRole } from "../src/middleware/security.js";
 import { getAppDashboard } from "../src/controllers/appDataController.js";
 const res = () => ({ statusCode:200, status(code){this.statusCode=code;return this;}, json(body){this.body=body;}, setHeader(){} });
@@ -11,7 +13,7 @@ test("dashboard auth requires an active admin session and allowed role", async (
  try {
   let response=res(); await requireAdmin({headers:{}},response,()=>assert.fail()); assert.equal(response.statusCode,401);
   prisma.adminUser.findUnique=async()=>({id:"admin",role:"AUDITOR",status:"ACTIVE"});
-  const token=jwt.sign({type:"admin-access"},config.accessSecret,{subject:"admin",issuer:"axonlink-admin-api",audience:"axonlink-admin-frontend"});
+  const token=jwt.sign({type:"admin-access",sid:"fixture-session-admin"},config.accessSecret,{subject:"admin",issuer:"axonlink-admin-api",audience:"axonlink-admin-frontend"});
   const req={headers:{authorization:`Bearer ${token}`}};let allowed=false;
   await requireAdmin(req,res(),()=>{allowed=true;});assert.equal(allowed,true);
   requireRole("SUPER_ADMIN","ADMIN","SUPPORT","AUDITOR")(req,res(),()=>{});

@@ -107,6 +107,8 @@ Set these variables on the **admin backend** service:
 | `CORS_ALLOWED_ORIGINS` | Exact admin frontend origins, comma-separated, without trailing slashes |
 | `AXONLINK_APP_API_URL` | `https://axonlinkappbackend-production-ac34.up.railway.app` (no `/api` suffix) |
 | `AXONLINK_SERVICE_SECRET` | Exactly the app backend's production `ADMIN_SERVICE_SECRET` |
+| `ADMIN_PROXY_SECRET` | Random value, at least 32 characters, unique per environment. Must equal the admin console's Vercel `ADMIN_PROXY_SECRET`. Every `/api` request except `GET /api/health` must carry it in `x-axonlink-proxy-secret`; without it the request is refused (403) and forwarding headers are ignored. The public `/account-deletion` redirect is outside `/api` and is unaffected. |
+| `ADMIN_PROXY_AUTH_MODE` | `enforce` (default). `observe` accepts unproxied requests so the previously deployed console, which calls this API directly, keeps working until it is replaced. Use `observe` only during the cutover window and set it back to `enforce` (or remove it) afterwards. |
 | `EMAIL_PROVIDER` | `resend` |
 | `RESEND_API_KEY` | Production sending key from Resend |
 | `EMAIL_FROM` | Sender on your verified Resend domain, optionally `AxonLink Admin <address@your-domain>` |

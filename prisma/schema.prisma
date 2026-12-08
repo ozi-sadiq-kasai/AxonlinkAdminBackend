@@ -38,14 +38,16 @@ model AdminUser {
 }
 
 model AdminSession {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String    @unique
-  userAgent String?
-  ipAddress String?
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  // Last legitimate authenticated activity. Null for sessions created before this column existed (createdAt is used).
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
   user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
