@@ -18,10 +18,20 @@ export async function getAppPatient(req, res, next) {
   } catch (error) { next(error); }
 }
 
+const CLINICIAN_CLASSIFICATIONS = ["SPECIALIST", "GENERALIST", "ALLIED_MEDICAL_OFFICER"];
+
 export async function listAppSpecialists(req, res, next) {
   try {
     const query = new URLSearchParams({ page: String(req.query.page || 1), limit: String(req.query.limit || 20) });
     if (req.query.search) query.set("search", String(req.query.search));
+    // Classification is validated here and again by the clinical service; absent means no filter.
+    if (req.query.classification !== undefined) {
+      const classification = String(req.query.classification);
+      if (!CLINICIAN_CLASSIFICATIONS.includes(classification)) {
+        return res.status(400).json({ message: "Choose a valid clinician classification: SPECIALIST, GENERALIST or ALLIED_MEDICAL_OFFICER." });
+      }
+      query.set("classification", classification);
+    }
     res.json(await appBackendRequest(req.admin, `/specialists?${query}`));
   } catch (error) { next(error); }
 }
@@ -168,9 +178,26 @@ export async function getAppClassificationRequest(req,res,next) {
   }catch(error){next(error);}
 }
 
+const ALLIED_LIST_STATUSES = ['NOT_SUBMITTED', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED'];
+
+// Forwards pagination, search and status to the clinical service. With none of them the request is unchanged,
+// so existing callers keep the full list.
 export async function listAppAlliedMedicalOfficers(req, res, next) {
-  try { res.json(await appBackendRequest(req.admin, '/allied-medical-officers')); }
-  catch (error) { next(error); }
+  try {
+    const params = req.query || {};
+    const query = new URLSearchParams();
+    for (const key of ['page', 'limit']) if (params[key] !== undefined) query.set(key, String(params[key]));
+    if (params.search !== undefined) query.set('search', String(params.search));
+    if (params.status !== undefined) {
+      const status = String(params.status);
+      if (!ALLIED_LIST_STATUSES.includes(status)) {
+        return res.status(400).json({ message: 'Choose a valid verification status: NOT_SUBMITTED, PENDING_VERIFICATION, APPROVED or REJECTED.' });
+      }
+      query.set('status', status);
+    }
+    const suffix = query.toString() ? `?${query}` : '';
+    res.json(await appBackendRequest(req.admin, `/allied-medical-officers${suffix}`));
+  } catch (error) { next(error); }
 }
 
 export async function getAppAlliedMedicalOfficer(req, res, next) {
