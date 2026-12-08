@@ -15,7 +15,7 @@ import { startCommunicationScheduler } from "./services/communicationService.js"
 assertConfiguration();
 
 const app = express();
-app.set("trust proxy", 1);
+app.set("trust proxy", config.trustProxyHops);
 app.use(securityHeaders);
 app.use(corsMiddleware);
 // Request bodies: 100 KiB everywhere, except the two Health Resources routes that carry a whole article (create and

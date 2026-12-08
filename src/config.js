@@ -29,9 +29,18 @@ export function assertConfiguration() {
   }
 }
 
+export function parseTrustProxyHops(value) {
+  if (value === undefined || value === "") return 1;
+  const hops = Number(value);
+  return Number.isInteger(hops) && hops >= 0 && hops <= 5 ? hops : 1;
+}
+
 export const config = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT || 5040),
+  // Trusted reverse-proxy hops in front of this API. Development runs behind the console's same-origin proxy, so it is set to 2
+  // (proxy and platform edge); otherwise every administrator would share one client address for rate limits. Invalid values use 1.
+  trustProxyHops: parseTrustProxyHops(process.env.TRUST_PROXY_HOPS),
   allowedOrigins: (process.env.CORS_ALLOWED_ORIGINS || "http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim())
