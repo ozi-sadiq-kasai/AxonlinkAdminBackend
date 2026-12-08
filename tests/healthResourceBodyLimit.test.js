@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
+import { config as adminConfig } from '../src/config.js';
 process.env.NODE_ENV = 'test';
 const { default: app } = await import('../src/app.js');
 const { prisma } = await import('../src/prisma.js');
@@ -49,7 +50,7 @@ function harness(t, role = 'ADMIN') {
     const text = JSON.stringify(body);
     const response = await realFetch(`http://127.0.0.1:${server.address().port}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'x-axonlink-proxy-secret': adminConfig.proxySecret, 'Content-Type': 'application/json' },
       body: text,
     });
     return { status: response.status, bytes: Buffer.byteLength(text, 'utf8') };

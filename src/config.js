@@ -7,7 +7,18 @@ export const requiredInProduction = [
   "ADMIN_FRONTEND_URL",
   "AXONLINK_APP_API_URL",
   "AXONLINK_SERVICE_SECRET",
+  "ADMIN_PROXY_SECRET",
 ];
+
+export const DEVELOPMENT_PROXY_SECRET = "development-admin-proxy-secret-change-me";
+const MIN_PROXY_SECRET_LENGTH = 32;
+
+// Transition control for the browser-facing API gate. "enforce" (the default, and the only value production should keep)
+// rejects every /api request that lacks the server-to-server proxy secret. "observe" lets such requests through while the
+// previously deployed frontend, which calls this API directly, is replaced. Any other value falls back to "enforce".
+export function parseProxyAuthMode(value) {
+  return String(value || "").trim().toLowerCase() === "observe" ? "observe" : "enforce";
+}
 
 export function inspectConfiguration(environment = process.env) {
   const missing = requiredInProduction.filter((name) => !environment[name]?.trim());
@@ -26,6 +37,10 @@ export function assertConfiguration() {
   const missing = inspectConfiguration(process.env);
   if (missing.length) {
     throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+  const proxySecret = process.env.ADMIN_PROXY_SECRET.trim();
+  if (proxySecret === DEVELOPMENT_PROXY_SECRET || proxySecret.length < MIN_PROXY_SECRET_LENGTH) {
+    throw new Error(`ADMIN_PROXY_SECRET must be a unique value of at least ${MIN_PROXY_SECRET_LENGTH} characters.`);
   }
 }
 
@@ -55,4 +70,7 @@ export const config = {
   frontendUrl: (process.env.ADMIN_FRONTEND_URL || "http://localhost:5173").replace(/\/$/, ""),
   appApiUrl: (process.env.AXONLINK_APP_API_URL || "http://localhost:5030").replace(/\/$/, ""),
   appServiceSecret: process.env.AXONLINK_SERVICE_SECRET || (process.env.NODE_ENV === "production" ? "" : "development-admin-service-secret-change-me"),
+  // Server-to-server secret shared only with the admin console's Vercel proxy (and the local Vite proxy). Never a VITE_ value.
+  proxySecret: (process.env.ADMIN_PROXY_SECRET || "").trim() || (process.env.NODE_ENV === "production" ? "" : DEVELOPMENT_PROXY_SECRET),
+  proxyAuthMode: parseProxyAuthMode(process.env.ADMIN_PROXY_AUTH_MODE),
 };

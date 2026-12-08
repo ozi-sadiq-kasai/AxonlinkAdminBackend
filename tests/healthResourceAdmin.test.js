@@ -44,7 +44,7 @@ function harness(t, { role = 'SUPER_ADMIN', appResponder } = {}) {
     await ready;
     const response = await realFetch(`http://127.0.0.1:${server.address().port}${path}`, {
       method,
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'x-axonlink-proxy-secret': config.proxySecret, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
     return { status: response.status, headers: response.headers, data: await response.json().catch(() => null) };
