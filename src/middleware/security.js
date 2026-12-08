@@ -32,6 +32,11 @@ const unrestricted = (_req, _res, next) => next();
 export const authLimiter = config.nodeEnv === "production"
   ? rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false })
   : unrestricted;
+// Session renewal is not a sign-in attempt: every page load and token renewal calls it. It has its own generous limit so
+// normal use cannot exhaust the sign-in limit above (which exists to slow password guessing).
+export const refreshLimiter = config.nodeEnv === "production"
+  ? rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false })
+  : unrestricted;
 export const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
 export async function requireAdmin(req, res, next) {
