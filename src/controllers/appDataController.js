@@ -18,10 +18,20 @@ export async function getAppPatient(req, res, next) {
   } catch (error) { next(error); }
 }
 
+const CLINICIAN_CLASSIFICATIONS = ["SPECIALIST", "GENERALIST", "ALLIED_MEDICAL_OFFICER"];
+
 export async function listAppSpecialists(req, res, next) {
   try {
     const query = new URLSearchParams({ page: String(req.query.page || 1), limit: String(req.query.limit || 20) });
     if (req.query.search) query.set("search", String(req.query.search));
+    // Classification is validated here and again by the clinical service; absent means no filter.
+    if (req.query.classification !== undefined) {
+      const classification = String(req.query.classification);
+      if (!CLINICIAN_CLASSIFICATIONS.includes(classification)) {
+        return res.status(400).json({ message: "Choose a valid clinician classification: SPECIALIST, GENERALIST or ALLIED_MEDICAL_OFFICER." });
+      }
+      query.set("classification", classification);
+    }
     res.json(await appBackendRequest(req.admin, `/specialists?${query}`));
   } catch (error) { next(error); }
 }
