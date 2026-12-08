@@ -7,6 +7,7 @@ const { prisma } = await import('../src/prisma.js');
 const { installFixtureAdminSessions } = await import('./support/fixtureAdminSession.js');
 installFixtureAdminSessions(prisma);
 const { config } = await import('../src/config.js');
+const healthResourceController = await import('../src/controllers/healthResourceController.js');
 
 const ARTICLE = '7f3c1a52-9d1e-4b8a-9c3e-2a6f0b1d4e55';
 const REVISION = '1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b';
@@ -194,4 +195,26 @@ test('an unavailable app backend surfaces as a service error without a success a
   const response = await h.request('POST', `/api/app/health-resources/${ARTICLE}/publish`, { expectedVersion: 3 });
   assert.equal(response.status, 503);
   assert.equal(h.audits.length, 0);
+});
+
+// The summary and author credentials are optional. The admin API forwards the article body unchanged, so an article
+// saved without them reaches the app backend exactly as the editor sent it, and nothing is invented on the way.
+test('a draft saved without a summary or author credentials is forwarded unchanged and audited', async (t) => {
+  const body = { expectedVersion: 1, slug: 'no-summary', title: 'Walking without a summary', category: 'Activity', introduction: null, authorName: 'Dr Example', authorCredentials: null, content: { schemaVersion: 1, blocks: [] }, references: [] };
+  const h = harness(t, { appResponder: () => ok({ draftVersionNumber: 2, contentChecksum: 'c2' }) });
+  const response = await h.request('PUT', `/api/app/health-resources/${ARTICLE}/draft`, body);
+  assert.equal(response.status, 200);
+  const forwarded = h.calls.find((call) => call.method === 'PUT' && call.path.endsWith('/draft'));
+  assert.ok(forwarded, 'the draft reaches the app backend');
+  assert.equal(forwarded.body.introduction, null);
+  assert.equal(forwarded.body.authorCredentials, null);
+  assert.equal(forwarded.body.authorName, 'Dr Example');
+  assert.deepEqual(h.audits.map((a) => a.action), ['HEALTH_RESOURCE_DRAFT_SAVED']);
+});
+
+test('the envelope check accepts an article with no summary or credentials, and still rejects malformed content', () => {
+  const { validateArticleEnvelope } = healthResourceController;
+  assert.doesNotThrow(() => validateArticleEnvelope({ title: 'x', introduction: null, authorCredentials: null, content: { schemaVersion: 1, blocks: [] } }));
+  assert.doesNotThrow(() => validateArticleEnvelope({ title: 'x' }));
+  assert.throws(() => validateArticleEnvelope({ content: { blocks: 'not a list' } }), (error) => error.statusCode === 400 && error.details.some((line) => /content must contain a blocks list/.test(line)));
 });
